@@ -1,0 +1,1931 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>วงล้อสนุกๆ ลุ้นรับของรางวัล</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Noto+Sans+Thai:wght@400;500;600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    body {
+      font-family: 'Noto Sans Thai', 'Inter', sans-serif;
+      background: radial-gradient(circle at top, #fffbeb 0%, #fef3c7 35%, #f8fafc 100%);
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+
+    /* ไฟรอบวงล้อ (Bulb Ring) */
+    .bulb-ring {
+      position: relative;
+      border-radius: 9999px;
+      background: linear-gradient(145deg, #fbbf24, #f59e0b 45%, #ea580c 100%);
+      box-shadow:
+        0 18px 40px -12px rgba(245, 158, 11, 0.45),
+        inset 0 2px 6px rgba(255, 255, 255, 0.75),
+        inset 0 -6px 14px rgba(124, 45, 18, 0.35);
+    }
+
+    .bulb-dot {
+      position: absolute;
+      width: 12px;
+      height: 12px;
+      border-radius: 9999px;
+      transform: translate(-50%, -50%);
+      transition: transform 0.18s ease, background-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .bulb-dot.bulb-on {
+      background-color: #fffbeb;
+      box-shadow: 0 0 10px 3px rgba(254, 240, 138, 0.95), 0 0 18px 5px rgba(251, 191, 36, 0.75);
+      transform: translate(-50%, -50%) scale(1.15);
+    }
+
+    .bulb-dot.bulb-off {
+      background-color: #92400e;
+      box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.45);
+      opacity: 0.72;
+    }
+
+    /* เข็มชี้รางวัลด้านบน */
+    .wheel-pointer {
+      filter: drop-shadow(0 6px 10px rgba(15, 23, 42, 0.28));
+    }
+
+    /* เอฟเฟกต์ป๊อปอัปแสดงรางวัล */
+    @keyframes popIn {
+      0% {
+        opacity: 0;
+        transform: scale(0.84) translateY(12px);
+      }
+      70% {
+        opacity: 1;
+        transform: scale(1.03) translateY(-2px);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) translateY(0);
+      }
+    }
+
+    .animate-pop-in {
+      animation: popIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* โหมดจอทีวี (TV Mode) */
+    body.tv-mode .tv-hide {
+      display: none !important;
+    }
+
+    body.tv-mode .tv-scale-title {
+      font-size: clamp(1.5rem, 2.8vw, 2.5rem);
+    }
+  </style>
+</head>
+<body class="text-slate-800 antialiased">
+  <!-- กล่องแจ้งเตือน Toast มุมจอ -->
+  <div
+    id="toastContainer"
+    class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-[92vw] sm:max-w-sm pointer-events-none"
+    aria-live="polite"
+  ></div>
+
+  <!-- โครงสร้างหลักของแอป -->
+  <div id="appShell" class="mx-auto max-w-7xl px-3 py-3 sm:px-6 sm:py-5">
+    <!-- ส่วนหัวด้านบน (Header & Navigation) -->
+    <header class="tv-hide mb-4 sm:mb-6 rounded-3xl border border-amber-200/80 bg-white/90 backdrop-blur-md p-3.5 sm:p-5 shadow-sm">
+      <div class="flex flex-col gap-3.5">
+        <!-- ชื่อระบบและสถานะทำงาน -->
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="flex h-12 w-12 sm:h-14 sm:w-14 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-2xl sm:text-3xl shadow-md">
+              🎡
+            </div>
+            <div class="min-w-0">
+              <h1 class="tv-scale-title truncate text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900">
+                วงล้อสนุกๆ ลุ้นรับของรางวัล
+              </h1>
+              <p id="syncStatusSubtext" class="truncate text-xs sm:text-sm text-slate-500 font-medium">
+                โหมดเว็บเป็นหลัก • ดำเนินต่ออัตโนมัติ + ซิงก์ Google Sheets เบื้องหลัง
+              </p>
+            </div>
+          </div>
+
+          <!-- ปุ่มโหมดจอทีวี บนมือถือ -->
+          <button
+            id="tvModeBtnMobile"
+            type="button"
+            onclick="toggleTvMode()"
+            class="lg:hidden shrink-0 inline-flex items-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50 px-3.5 py-2.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition cursor-pointer"
+          >
+            <span>📺</span>
+            <span id="tvModeLabelMobile">จอทีวี</span>
+          </button>
+        </div>
+
+        <!-- แถบนำทาง 3 หน้าหลัก + ปุ่มคิวชีต / เสียง / จอทีวี -->
+        <div class="flex flex-wrap items-center justify-between gap-2 sm:gap-2.5">
+          <nav class="grid grid-cols-3 sm:flex sm:flex-wrap items-center gap-1.5 sm:gap-2 w-full sm:w-auto" aria-label="เมนูหลัก">
+            <button
+              id="nav-wheel"
+              type="button"
+              onclick="switchView('wheel')"
+              class="nav-tab inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold transition cursor-pointer"
+            >
+              <span>🎯</span>
+              <span>วงล้อ</span>
+            </button>
+            <button
+              id="nav-stock"
+              type="button"
+              onclick="switchView('stock')"
+              class="nav-tab inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold transition cursor-pointer"
+            >
+              <span>📦</span>
+              <span>สต็อกรางวัล</span>
+            </button>
+            <button
+              id="nav-history"
+              type="button"
+              onclick="switchView('history')"
+              class="nav-tab inline-flex items-center justify-center gap-1.5 rounded-2xl px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold transition cursor-pointer"
+            >
+              <span>📜</span>
+              <span>ประวัติการสุ่ม</span>
+            </button>
+          </nav>
+
+          <div class="flex w-full sm:w-auto items-center justify-end gap-2">
+            <!-- ปุ่มส่งคิวที่ค้างเข้าชีตซ้ำ -->
+            <button
+              id="retryQueueBtn"
+              type="button"
+              onclick="flushSheetQueue(true)"
+              class="hidden inline-flex items-center justify-center gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 sm:py-3 text-xs sm:text-sm font-extrabold text-rose-700 hover:bg-rose-100 active:scale-95 transition cursor-pointer"
+              title="ส่งข้อมูลที่ค้างจากตอนเน็ตสะดุดเข้า Google Sheets"
+            >
+              <span>☁️</span>
+              <span id="retryQueueLabel">รอส่งชีต (0)</span>
+            </button>
+
+            <!-- ปุ่มเปิด/ปิดเสียง -->
+            <button
+              id="soundToggleBtn"
+              type="button"
+              onclick="toggleSound()"
+              class="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1.5 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 sm:py-3 text-xs sm:text-sm font-bold text-amber-800 hover:bg-amber-100 active:scale-95 transition cursor-pointer"
+            >
+              <span id="soundIcon">🔊</span>
+              <span id="soundLabel">เสียงเปิดอยู่</span>
+            </button>
+
+            <!-- ปุ่มโหมดจอทีวี บนเดสก์ท็อป -->
+            <button
+              id="tvModeBtnDesktop"
+              type="button"
+              onclick="toggleTvMode()"
+              class="hidden lg:inline-flex items-center justify-center gap-1.5 rounded-2xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-bold text-indigo-700 hover:bg-indigo-100 active:scale-95 transition cursor-pointer"
+            >
+              <span>📺</span>
+              <span id="tvModeLabelDesktop">โหมดจอทีวี</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <!-- ปุ่มออกโหมดจอทีวีลอยมุมขวาบนเมื่อเปิดโหมดจอทีวี -->
+    <button
+      id="exitTvModeFloatingBtn"
+      type="button"
+      onclick="toggleTvMode()"
+      class="hidden fixed top-4 right-4 z-40 inline-flex items-center gap-2 rounded-2xl bg-slate-900/85 text-white px-4 py-2.5 text-xs sm:text-sm font-bold shadow-lg backdrop-blur hover:bg-slate-900 transition cursor-pointer"
+    >
+      <span>📺</span>
+      <span>ออกจากโหมดจอทีวี</span>
+    </button>
+
+    <!-- =====================================================================
+         หน้า 1: วงล้อลุ้นรางวัล (เน้นวงล้อและปุ่มหมุนเป็นหลัก)
+         ===================================================================== -->
+    <section id="view-wheel" class="space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <!-- ฝั่งวงล้อ -->
+        <div class="lg:col-span-7 flex flex-col items-center justify-center rounded-3xl border border-amber-200/80 bg-white/90 p-4 sm:p-7 shadow-sm">
+          <div id="wheelStage" class="relative flex items-center justify-center w-full max-w-[460px] aspect-square mx-auto select-none">
+            <!-- เข็มชี้ด้านบน -->
+            <div class="wheel-pointer absolute -top-3 sm:-top-4 left-1/2 -translate-x-1/2 z-20 pointer-events-none">
+              <svg width="46" height="54" viewBox="0 0 46 54" fill="none" xmlns="http://www.w3.org/2000/svg">
+                <path d="M23 51L5 12C3.3 8.3 6 4 10.1 4H35.9C40 4 42.7 8.3 41 12L23 51Z" fill="#e11d48" stroke="#ffffff" stroke-width="3.5" stroke-linejoin="round" />
+                <circle cx="23" cy="13" r="5" fill="#fef08a" />
+              </svg>
+            </div>
+
+            <!-- วงแหวนไฟรอบวงล้อ -->
+            <div id="bulbRing" class="bulb-ring w-full h-full flex items-center justify-center p-3.5 sm:p-5">
+              <div class="relative w-full h-full rounded-full bg-white shadow-inner overflow-hidden">
+                <canvas id="wheelCanvas" class="w-full h-full block"></canvas>
+
+                <!-- ปุ่มกดหมุนตรงกลางวงล้อ -->
+                <button
+                  id="centerSpinBtn"
+                  type="button"
+                  onclick="startSpin()"
+                  class="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-10 flex flex-col items-center justify-center w-20 h-20 sm:w-24 sm:h-24 rounded-full bg-gradient-to-br from-rose-500 via-red-600 to-amber-500 text-white font-black shadow-xl border-4 border-white hover:scale-105 active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+                >
+                  <span class="text-xs sm:text-sm tracking-wide leading-tight">หมุนเลย</span>
+                  <span class="text-[10px] sm:text-xs font-extrabold opacity-95">SPIN</span>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <p class="mt-4 text-center text-xs sm:text-sm text-slate-500">
+            แตะปุ่ม <strong class="text-slate-700">หมุนเลย</strong> หรือปุ่มด้านล่างเพื่อสุ่มรางวัล (ใช้เวลาหมุนประมาณ 6 วินาที)
+          </p>
+        </div>
+
+        <!-- ฝั่งปุ่มควบคุมหลักและรางวัลล่าสุด -->
+        <div class="lg:col-span-5 flex flex-col gap-4">
+          <div class="rounded-3xl border border-amber-200/80 bg-white/90 p-5 sm:p-6 shadow-sm space-y-4">
+            <div class="flex items-center justify-between gap-2">
+              <span id="wheelReadyBadge" class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-extrabold text-emerald-700">
+                <span>●</span>
+                <span id="wheelReadyText">พร้อมหมุนลุ้นรางวัล</span>
+              </span>
+              <span id="activePrizesCountText" class="text-xs font-bold text-slate-500">
+                รางวัลที่สุ่มได้: 0 รายการ
+              </span>
+            </div>
+
+            <button
+              id="mainSpinBtn"
+              type="button"
+              onclick="startSpin()"
+              class="w-full inline-flex items-center justify-center gap-2.5 rounded-2xl bg-gradient-to-r from-amber-500 via-orange-500 to-rose-500 px-6 py-4 text-base sm:text-lg font-black text-white shadow-lg shadow-orange-500/25 hover:brightness-105 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed transition cursor-pointer"
+            >
+              <span>🎯</span>
+              <span id="mainSpinBtnLabel">หมุนวงล้อลุ้นรางวัล</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         หน้า 2: จัดการสต็อกและค่าน้ำหนักของรางวัล (รวมสรุปยอด + สัดส่วนโอกาส)
+         ===================================================================== -->
+    <section id="view-stock" class="hidden space-y-5">
+      <!-- ส่วนหัวของหน้าสต็อก -->
+      <div class="rounded-3xl border border-amber-200/80 bg-white/90 p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3.5">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+              <span>📦</span>
+              <span>จัดการสต็อกและค่าน้ำหนักของรางวัล</span>
+            </h2>
+            <p class="mt-1 text-xs sm:text-sm text-slate-500">
+              ปรับจำนวนทั้งหมด เติมของ แก้ไขค่าน้ำหนัก หรือเพิ่ม/ลบรางวัลได้ทันที ระบบคำนวณสัดส่วนโอกาสสุ่มให้อัตโนมัติ
+            </p>
+          </div>
+
+          <div class="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onclick="openAddPrizeModal()"
+              class="inline-flex items-center justify-center gap-1.5 rounded-2xl bg-emerald-600 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm hover:bg-emerald-700 active:scale-95 transition cursor-pointer"
+            >
+              <span>➕</span>
+              <span>เพิ่มรางวัลใหม่</span>
+            </button>
+            <button
+              type="button"
+              onclick="openResetStockModal()"
+              class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-700 hover:bg-slate-50 active:scale-95 transition cursor-pointer"
+            >
+              <span>🔄</span>
+              <span>รีเซ็ตสต็อกทั้งหมด</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- การ์ดสรุป 3 ตัวเลข (ย้ายมาจากหน้าวงล้อ) -->
+        <div class="mt-5 grid grid-cols-1 sm:grid-cols-3 gap-3.5">
+          <div class="rounded-2xl border border-emerald-200/80 bg-emerald-50/70 p-4">
+            <p class="text-xs font-bold text-emerald-700">คงเหลือรวม</p>
+            <p id="stockTotalRemaining" class="mt-1 text-2xl sm:text-3xl font-black text-emerald-900">0</p>
+            <p class="mt-0.5 text-xs text-emerald-700/80">ชิ้นพร้อมแจก</p>
+          </div>
+
+          <div class="rounded-2xl border border-amber-200/80 bg-amber-50/70 p-4">
+            <p class="text-xs font-bold text-amber-800">สุ่มออกไปแล้วทั้งหมด</p>
+            <p id="stockTotalUsed" class="mt-1 text-2xl sm:text-3xl font-black text-amber-950">0</p>
+            <p class="mt-0.5 text-xs text-amber-800/80">ชิ้นที่แจกไปแล้ว</p>
+          </div>
+
+          <div class="rounded-2xl border border-indigo-200/80 bg-indigo-50/70 p-4">
+            <p class="text-xs font-bold text-indigo-700">จำนวนครั้งที่หมุนบันทึก</p>
+            <p id="stockTotalSpins" class="mt-1 text-2xl sm:text-3xl font-black text-indigo-950">0</p>
+            <p class="mt-0.5 text-xs text-indigo-700/80">ครั้งในประวัติ</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- กล่อง 📊 สัดส่วนโอกาสสุ่มปัจจุบัน (ย้ายมาจากหน้าวงล้อ) -->
+      <div class="rounded-3xl border border-amber-200/80 bg-white/90 p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1 mb-4">
+          <h3 class="text-base sm:text-lg font-extrabold text-slate-900 flex items-center gap-2">
+            <span>📊</span>
+            <span>สัดส่วนโอกาสสุ่มปัจจุบัน</span>
+          </h3>
+          <span id="probTotalWeightLabel" class="text-xs font-bold text-slate-500">
+            ค่าน้ำหนักรวมที่สุ่มได้: 0
+          </span>
+        </div>
+        <div id="probabilityListContainer" class="grid grid-cols-1 md:grid-cols-2 gap-3"></div>
+      </div>
+
+      <!-- ตารางจัดการรายการรางวัล -->
+      <div class="rounded-3xl border border-amber-200/80 bg-white/90 p-4 sm:p-6 shadow-sm overflow-hidden">
+        <div class="overflow-x-auto">
+          <table class="w-full min-w-[760px] text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs font-extrabold text-slate-500 uppercase tracking-wider">
+                <th class="py-3 px-3">ชื่อรางวัล</th>
+                <th class="py-3 px-3 text-center">สถานะ</th>
+                <th class="py-3 px-3 text-right">ทั้งหมด</th>
+                <th class="py-3 px-3 text-right">สุ่มแล้ว</th>
+                <th class="py-3 px-3 text-right">คงเหลือ</th>
+                <th class="py-3 px-3 text-right">ค่าน้ำหนัก</th>
+                <th class="py-3 px-3 text-right">โอกาสสุ่ม</th>
+                <th class="py-3 px-3 text-center">จัดการ</th>
+              </tr>
+            </thead>
+            <tbody id="stockTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- =====================================================================
+         หน้า 3: ประวัติการสุ่ม
+         ===================================================================== -->
+    <section id="view-history" class="hidden space-y-5">
+      <div class="rounded-3xl border border-amber-200/80 bg-white/90 p-4 sm:p-6 shadow-sm">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3.5">
+          <div>
+            <h2 class="text-lg sm:text-xl font-extrabold text-slate-900 flex items-center gap-2">
+              <span>📜</span>
+              <span>ประวัติการสุ่ม</span>
+            </h2>
+            <p class="mt-1 text-xs sm:text-sm text-slate-500">
+              แสดงรายการสุ่มเรียงจากล่าสุดไปเก่าสุด สามารถลบประวัติทีละรายการหรือลบทั้งหมดได้
+            </p>
+          </div>
+
+          <button
+            id="clearAllHistoryBtn"
+            type="button"
+            onclick="openHistoryDeleteStep1()"
+            class="inline-flex items-center justify-center gap-1.5 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-2.5 text-xs sm:text-sm font-extrabold text-rose-700 hover:bg-rose-100 disabled:opacity-40 disabled:cursor-not-allowed transition cursor-pointer"
+          >
+            <span>🧹</span>
+            <span>ลบประวัติทั้งหมด</span>
+          </button>
+        </div>
+
+        <div class="mt-5 overflow-x-auto">
+          <table class="w-full min-w-[640px] text-left border-collapse">
+            <thead>
+              <tr class="border-b border-slate-200 text-xs font-extrabold text-slate-500 uppercase tracking-wider">
+                <th class="py-3 px-3">รอบที่</th>
+                <th class="py-3 px-3">รางวัลที่ได้รับ</th>
+                <th class="py-3 px-3 text-right">น้ำหนักขณะสุ่ม</th>
+                <th class="py-3 px-3 text-right">คงเหลือหลังสุ่ม</th>
+                <th class="py-3 px-3">วัน / เวลาที่สุ่ม</th>
+                <th class="py-3 px-3 text-center">ลบ</th>
+              </tr>
+            </thead>
+            <tbody id="historyTableBody" class="divide-y divide-slate-100 text-sm"></tbody>
+          </table>
+
+          <div id="emptyHistoryState" class="hidden py-12 text-center">
+            <p class="text-base font-bold text-slate-600">ยังไม่มีประวัติการสุ่ม</p>
+            <p class="mt-1 text-xs sm:text-sm text-slate-400">เมื่อมีการหมุนวงล้อ ระบบจะบันทึกรายการไว้ที่นี่โดยอัตโนมัติ</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <!-- =======================================================================
+       MODALS: ป๊อปอัปแสดงผลรางวัล / เพิ่ม / แก้ไข / เติมของ / ลบ / ยืนยัน
+       ======================================================================= -->
+
+  <!-- 1. ป๊อปอัปแสดงรางวัลที่สุ่มได้ -->
+  <div id="winnerModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-md rounded-3xl border-2 border-amber-300 bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-400 via-orange-500 to-rose-500 text-3xl text-white shadow-md">
+        🎉
+      </div>
+      <p class="text-xs font-extrabold uppercase tracking-wider text-amber-600">ยินดีด้วย! รางวัลที่ได้รับ</p>
+      <h3 id="winnerModalPrizeName" class="mt-2 text-2xl sm:text-3xl font-black text-slate-900">-</h3>
+      <p id="winnerModalMeta" class="mt-2 text-xs sm:text-sm font-medium text-slate-500"></p>
+      <button
+        type="button"
+        onclick="closeModal('winnerModal')"
+        class="mt-6 w-full rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 py-3.5 text-sm sm:text-base font-extrabold text-white shadow-md hover:brightness-105 transition cursor-pointer"
+      >
+        รับรางวัล / ดำเนินการต่อ
+      </button>
+    </div>
+  </div>
+
+  <!-- 2. ป๊อปอัปเพิ่มรางวัลใหม่ -->
+  <div id="addPrizeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+        <span>➕</span>
+        <span>เพิ่มรางวัลใหม่</span>
+      </h3>
+      <form id="addPrizeForm" onsubmit="submitAddPrize(event)" class="mt-4 space-y-3.5">
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">ชื่อรางวัล</label>
+          <input id="addPrizeName" type="text" required placeholder="เช่น ร่มพับพรีเมียม" class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">จำนวนทั้งหมด</label>
+            <input id="addPrizeTotal" type="number" min="0" value="10" required class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">ค่าน้ำหนัก</label>
+            <input id="addPrizeWeight" type="number" min="0" step="any" value="5" required class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('addPrizeModal')" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+          <button type="submit" class="rounded-2xl bg-emerald-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-emerald-700 cursor-pointer">บันทึก</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 3. ป๊อปอัปแก้ไขรางวัล -->
+  <div id="editPrizeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-md rounded-3xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+        <span>✏️</span>
+        <span>แก้ไขข้อมูลรางวัล</span>
+      </h3>
+      <form id="editPrizeForm" onsubmit="submitEditPrize(event)" class="mt-4 space-y-3.5">
+        <input id="editPrizeId" type="hidden" />
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">ชื่อรางวัล</label>
+          <input id="editPrizeName" type="text" required class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">จำนวนทั้งหมด</label>
+            <input id="editPrizeTotal" type="number" min="0" required class="w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">สุ่มออกไปแล้ว</label>
+            <input id="editPrizeUsed" type="number" min="0" required class="w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+          <div>
+            <label class="block text-xs font-extrabold text-slate-700 mb-1">ค่าน้ำหนัก</label>
+            <input id="editPrizeWeight" type="number" min="0" step="any" required class="w-full rounded-2xl border border-slate-200 px-3 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+          </div>
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('editPrizeModal')" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+          <button type="submit" class="rounded-2xl bg-indigo-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-indigo-700 cursor-pointer">บันทึกการแก้ไข</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 4. ป๊อปอัปเติมของเข้าเพิ่ม -->
+  <div id="restockPrizeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-6 shadow-2xl">
+      <h3 class="text-lg font-black text-slate-900 flex items-center gap-2">
+        <span>📦</span>
+        <span>เติมของเข้าเพิ่ม</span>
+      </h3>
+      <p id="restockPrizeTargetName" class="mt-1 text-sm font-bold text-amber-700"></p>
+      <form onsubmit="submitRestockPrize(event)" class="mt-4 space-y-3.5">
+        <input id="restockPrizeId" type="hidden" />
+        <div>
+          <label class="block text-xs font-extrabold text-slate-700 mb-1">จำนวนที่ต้องการเติมเพิ่ม (ชิ้น)</label>
+          <input id="restockAmountInput" type="number" min="1" value="5" required class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+        </div>
+        <div class="pt-2 flex justify-end gap-2">
+          <button type="button" onclick="closeModal('restockPrizeModal')" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+          <button type="submit" class="rounded-2xl bg-amber-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-amber-700 cursor-pointer">ยืนยันเติมของ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- 5. ป๊อปอัปยืนยันลบรางวัล -->
+  <div id="deletePrizeModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">🗑️</div>
+      <h3 class="text-lg font-black text-slate-900">ยืนยันการลบรางวัล?</h3>
+      <p id="deletePrizeTargetName" class="mt-1.5 text-sm font-bold text-rose-600"></p>
+      <div class="mt-5 flex justify-center gap-2">
+        <button type="button" onclick="closeModal('deletePrizeModal')" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+        <button id="confirmDeletePrizeBtn" type="button" class="rounded-2xl bg-rose-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-rose-700 cursor-pointer">ลบรางวัล</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 6. ป๊อปอัปยืนยันรีเซ็ตสต็อกทั้งหมด -->
+  <div id="resetStockModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-amber-100 text-2xl">🔄</div>
+      <h3 class="text-lg font-black text-slate-900">รีเซ็ตสต็อกทั้งหมด?</h3>
+      <p class="mt-1.5 text-xs sm:text-sm text-slate-500">จำนวนและรายการของรางวัลจะกลับเป็นค่าเริ่มต้นที่ตั้งไว้</p>
+      <div class="mt-5 flex justify-center gap-2">
+        <button type="button" onclick="closeModal('resetStockModal')" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+        <button type="button" onclick="confirmResetStock()" class="rounded-2xl bg-amber-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-amber-700 cursor-pointer">ยืนยันรีเซ็ต</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 7. ป๊อปอัปยืนยันลบประวัติทีละรายการ -->
+  <div id="deleteSingleHistoryModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">🗑️</div>
+      <h3 class="text-lg font-black text-slate-900">ลบประวัติรายการนี้?</h3>
+      <p id="deleteSingleHistoryDetail" class="mt-1.5 text-xs sm:text-sm font-bold text-slate-600"></p>
+      <div class="mt-5 flex justify-center gap-2">
+        <button type="button" onclick="closeModal('deleteSingleHistoryModal')" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+        <button id="confirmDeleteSingleHistoryBtn" type="button" class="rounded-2xl bg-rose-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-rose-700 cursor-pointer">ยืนยันลบ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 8. ป๊อปอัปยืนยันลบประวัติทั้งหมด ขั้นตอนที่ 1 -->
+  <div id="deleteHistoryStep1Modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">🧹</div>
+      <h3 class="text-lg font-black text-slate-900">ลบประวัติการสุ่มทั้งหมด? (1/2)</h3>
+      <p class="mt-1.5 text-xs sm:text-sm text-slate-500">ต้องการล้างประวัติการสุ่มทั้งหมดออกจากหน้าเว็บใช่หรือไม่?</p>
+      <div class="mt-5 flex justify-center gap-2">
+        <button type="button" onclick="closeAllHistoryDeleteModals()" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+        <button type="button" onclick="proceedToHistoryDeleteStep2()" class="rounded-2xl bg-rose-600 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-rose-700 cursor-pointer">ดำเนินการต่อ</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 9. ป๊อปอัปยืนยันลบประวัติทั้งหมด ขั้นตอนที่ 2 -->
+  <div id="deleteHistoryStep2Modal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 backdrop-blur-xs p-4">
+    <div class="animate-pop-in w-full max-w-sm rounded-3xl bg-white p-6 text-center shadow-2xl">
+      <div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-rose-100 text-2xl">⚠️</div>
+      <h3 class="text-lg font-black text-rose-700">ยืนยันอีกครั้งว่าจะลบทั้งหมด? (2/2)</h3>
+      <p class="mt-1.5 text-xs sm:text-sm text-slate-500">การลบในหน้าเว็บจะไม่สามารถย้อนคืนในตารางประวัติของเว็บได้</p>
+      <div class="mt-5 flex justify-center gap-2">
+        <button type="button" onclick="closeAllHistoryDeleteModals()" class="rounded-2xl border border-slate-200 px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 cursor-pointer">ยกเลิก</button>
+        <button type="button" onclick="executeDeleteHistory()" class="rounded-2xl bg-rose-700 px-5 py-2.5 text-xs sm:text-sm font-extrabold text-white hover:bg-rose-800 cursor-pointer">ยืนยันลบประวัติทั้งหมด</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 1. ค่าคงที่และข้อมูลเริ่มต้น
+     * =========================================================================
+     */
+    const SHEET_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbwPfo6Y7llRlHLnVMAupbcMkK8OcrNxoUj-gu4N028Q80U7x5IBclntNZE01ocmfx4dfA/exec';
+
+    const STORAGE_KEYS = {
+      PRIZES: 'lucky_wheel_local_prizes_v1',
+      HISTORY: 'lucky_wheel_local_history_v1',
+      SOUND: 'lucky_wheel_local_sound_v1',
+      TV_MODE: 'lucky_wheel_local_tv_mode_v1',
+      SHEET_URL: 'lucky_wheel_sheet_web_app_url_v1',
+      SHEET_QUEUE: 'lucky_wheel_sheet_pending_queue_v1',
+      NEXT_ROUND: 'lucky_wheel_next_round_number_v1'
+    };
+
+    const INITIAL_PRIZES = [
+      { id: 'p-1', name: '????', total: 10, used: 0, weight: 3, active: true },
+      { id: 'p-2', name: 'ชุดกล่องข้าว', total: 10, used: 0, weight: 3, active: true },
+      { id: 'p-3', name: 'กิฟต์การ์ดบัตร 100', total: 15, used: 0, weight: 3, active: true },
+      { id: 'p-4', name: 'กระเป๋าซิปใหญ่', total: 2, used: 0, weight: 13, active: true },
+      { id: 'p-5', name: 'กระเป๋าดินสอ', total: 4, used: 0, weight: 13, active: true },
+      { id: 'p-6', name: 'กระเป๋าซิปเล็ก', total: 4, used: 0, weight: 13, active: true },
+      { id: 'p-7', name: 'สมุดโน้ต เล็ก', total: 6, used: 0, weight: 13, active: true },
+      { id: 'p-8', name: 'สมุดโน้ต ใหญ่', total: 16, used: 0, weight: 13, active: true },
+      { id: 'p-9', name: 'สมุดโน้ต กลาง', total: 24, used: 0, weight: 13, active: true },
+      { id: 'p-10', name: 'ปากกา', total: 30, used: 0, weight: 13, active: true }
+    ];
+
+    const SEGMENT_PALETTE = [
+      '#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#8b5cf6',
+      '#ec4899', '#06b6d4', '#f97316', '#14b8a6', '#6366f1'
+    ];
+
+    let prizes = [];
+    let historyLogs = [];
+    let currentView = 'wheel';
+    let isSpinning = false;
+    let currentRotation = 0;
+    let soundEnabled = true;
+    let tvModeEnabled = false;
+    let pendingDeletePrizeId = null;
+    let pendingDeleteHistoryId = null;
+    let audioCtx = null;
+    let lastTickSegment = -1;
+    let sheetWebAppUrl = '';
+    let sheetQueue = [];
+    let nextRoundCounter = 1;
+    let isFlushingQueue = false;
+    let bulbTimer = null;
+    let bulbPhase = 0;
+
+    /**
+     * =========================================================================
+     * 2. ระบบจัดเก็บข้อมูลและส่ง Google Sheets เบื้องหลัง (พร้อมคิวกันเน็ตหลุด)
+     * =========================================================================
+     */
+    function cloneInitialPrizes() {
+      return INITIAL_PRIZES.map((item) => ({ ...item }));
+    }
+
+    function getRemaining(prize) {
+      return Math.max(0, Number(prize.total || 0) - Number(prize.used || 0));
+    }
+
+    function getEffectiveSheetUrl() {
+      const fromState = (sheetWebAppUrl || '').trim();
+      if (fromState) return fromState;
+      return (SHEET_WEB_APP_URL || '').trim();
+    }
+
+    function updateSheetQueueUI() {
+      const btn = document.getElementById('retryQueueBtn');
+      const label = document.getElementById('retryQueueLabel');
+      const subtext = document.getElementById('syncStatusSubtext');
+
+      if (btn && label) {
+        if (sheetQueue.length > 0) {
+          btn.classList.remove('hidden');
+          label.textContent = `รอส่งชีต (${sheetQueue.length})`;
+        } else {
+          btn.classList.add('hidden');
+        }
+      }
+
+      if (subtext) {
+        const hasUrl = Boolean(getEffectiveSheetUrl());
+        if (!hasUrl) {
+          subtext.textContent = 'โหมดเว็บเป็นหลัก • ดำเนินต่ออัตโนมัติ (ยังไม่ได้ตั้งค่า Web app URL)';
+        } else if (sheetQueue.length > 0) {
+          subtext.textContent = `โหมดเว็บเป็นหลัก • มี ${sheetQueue.length} รายการรอส่งเข้า Google Sheets`;
+        } else {
+          subtext.textContent = 'โหมดเว็บเป็นหลัก • ดำเนินต่ออัตโนมัติ + ซิงก์ Google Sheets เบื้องหลัง';
+        }
+      }
+    }
+
+    function saveSheetQueue() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.SHEET_QUEUE, JSON.stringify(sheetQueue));
+      } catch (err) {
+        console.error('Failed to save sheet queue:', err);
+      }
+      updateSheetQueueUI();
+    }
+
+    function enqueueSheetPayload(payload) {
+      const url = getEffectiveSheetUrl();
+      if (!url) {
+        updateSheetQueueUI();
+        return;
+      }
+
+      sheetQueue.push({
+        queueId: `q-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        createdAt: formatThaiDateTime(new Date()),
+        payload
+      });
+      saveSheetQueue();
+      flushSheetQueue(false);
+    }
+
+    async function sendPayloadToSheet(url, payload) {
+      await fetch(url, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: {
+          'Content-Type': 'text/plain;charset=utf-8'
+        },
+        body: JSON.stringify(payload)
+      });
+    }
+
+    async function flushSheetQueue(showManualFeedback = false) {
+      const url = getEffectiveSheetUrl();
+      if (!url) {
+        if (showManualFeedback) {
+          showToast('ยังไม่ได้ตั้งค่า Web app URL ของ Google Sheets ครับ', '⚠️');
+        }
+        return;
+      }
+
+      if (sheetQueue.length === 0) {
+        if (showManualFeedback) {
+          showToast('ไม่มีข้อมูลค้างส่งเข้า Google Sheets แล้วครับ', '✅');
+        }
+        updateSheetQueueUI();
+        return;
+      }
+
+      if (isFlushingQueue) return;
+      isFlushingQueue = true;
+
+      let sentCount = 0;
+      const remainingQueue = [];
+
+      try {
+        for (let i = 0; i < sheetQueue.length; i++) {
+          const item = sheetQueue[i];
+          try {
+            if (!navigator.onLine) {
+              remainingQueue.push(item, ...sheetQueue.slice(i + 1));
+              break;
+            }
+            await sendPayloadToSheet(url, item.payload);
+            sentCount++;
+          } catch (err) {
+            console.warn('Sheet sync failed, keeping in queue:', err);
+            remainingQueue.push(item, ...sheetQueue.slice(i + 1));
+            break;
+          }
+        }
+
+        sheetQueue = remainingQueue;
+        saveSheetQueue();
+
+        if (showManualFeedback) {
+          if (sentCount > 0 && sheetQueue.length === 0) {
+            showToast(`ส่งข้อมูลเข้า Google Sheets สำเร็จ ${sentCount} รายการแล้ว`, '☁️');
+          } else if (sheetQueue.length > 0) {
+            showToast(`ส่งได้ ${sentCount} รายการ ยังค้างอีก ${sheetQueue.length} รายการ`, '⚠️');
+          }
+        }
+      } finally {
+        isFlushingQueue = false;
+        updateSheetQueueUI();
+      }
+    }
+
+    function loadState() {
+      try {
+        const savedUrl = localStorage.getItem(STORAGE_KEYS.SHEET_URL);
+        sheetWebAppUrl = savedUrl ? savedUrl : SHEET_WEB_APP_URL;
+      } catch (err) {
+        sheetWebAppUrl = SHEET_WEB_APP_URL;
+      }
+
+      try {
+        const savedQueue = localStorage.getItem(STORAGE_KEYS.SHEET_QUEUE);
+        const parsedQueue = savedQueue ? JSON.parse(savedQueue) : [];
+        sheetQueue = Array.isArray(parsedQueue) ? parsedQueue : [];
+      } catch (err) {
+        sheetQueue = [];
+      }
+
+      try {
+        const savedPrizes = localStorage.getItem(STORAGE_KEYS.PRIZES);
+        if (savedPrizes) {
+          const parsed = JSON.parse(savedPrizes);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            prizes = parsed.map((p, idx) => ({
+              id: p.id || `prize-${idx + 1}-${Date.now()}`,
+              name: String(p.name ?? ''),
+              weight: Math.max(0, Number(p.weight ?? 0)),
+              total: Math.max(0, Math.floor(Number(p.total ?? 0))),
+              used: Math.max(0, Math.floor(Number(p.used ?? 0))),
+              active: p.active === undefined ? true : Boolean(p.active)
+            }));
+          } else {
+            prizes = cloneInitialPrizes();
+          }
+        } else {
+          prizes = cloneInitialPrizes();
+        }
+      } catch (err) {
+        console.error('Error loading prizes:', err);
+        prizes = cloneInitialPrizes();
+      }
+
+      try {
+        const savedHistory = localStorage.getItem(STORAGE_KEYS.HISTORY);
+        historyLogs = savedHistory ? JSON.parse(savedHistory) : [];
+        if (!Array.isArray(historyLogs)) historyLogs = [];
+      } catch (err) {
+        console.error('Error loading history:', err);
+        historyLogs = [];
+      }
+
+      // ดำเนินเลขรอบต่อเนื่องแม้มีการลบประวัติบางส่วน
+      try {
+        const maxExistingRound = historyLogs.reduce(
+          (maxR, item) => Math.max(maxR, Number(item.round) || 0),
+          0
+        );
+        const savedNextRound = Number(localStorage.getItem(STORAGE_KEYS.NEXT_ROUND) || 0);
+        nextRoundCounter = Math.max(maxExistingRound + 1, savedNextRound, 1);
+        localStorage.setItem(STORAGE_KEYS.NEXT_ROUND, String(nextRoundCounter));
+      } catch (err) {
+        nextRoundCounter = historyLogs.length + 1;
+      }
+
+      try {
+        const savedSound = localStorage.getItem(STORAGE_KEYS.SOUND);
+        soundEnabled = savedSound === null ? true : savedSound === 'true';
+      } catch (err) {
+        soundEnabled = true;
+      }
+
+      try {
+        const savedTv = localStorage.getItem(STORAGE_KEYS.TV_MODE);
+        tvModeEnabled = savedTv === 'true';
+      } catch (err) {
+        tvModeEnabled = false;
+      }
+
+      updateSheetQueueUI();
+    }
+
+    function savePrizes() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.PRIZES, JSON.stringify(prizes));
+      } catch (err) {
+        console.error('Failed to save prizes:', err);
+      }
+    }
+
+    function saveHistory() {
+      try {
+        localStorage.setItem(STORAGE_KEYS.HISTORY, JSON.stringify(historyLogs));
+      } catch (err) {
+        console.error('Failed to save history:', err);
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 3. เสียงเอฟเฟกต์ Web Audio API
+     * =========================================================================
+     */
+    function ensureAudioContext() {
+      if (!soundEnabled) return null;
+      try {
+        if (!audioCtx) {
+          const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+          if (AudioContextClass) {
+            audioCtx = new AudioContextClass();
+          }
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+        return audioCtx;
+      } catch (err) {
+        return null;
+      }
+    }
+
+    function playTickSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(760, ctx.currentTime);
+        osc.frequency.exponentialRampToValueAtTime(320, ctx.currentTime + 0.035);
+        gain.gain.setValueAtTime(0.08, ctx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.035);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start();
+        osc.stop(ctx.currentTime + 0.04);
+      } catch (err) {
+        // ignore audio error
+      }
+    }
+
+    function playWinSound() {
+      const ctx = ensureAudioContext();
+      if (!ctx) return;
+      try {
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = ctx.createOscillator();
+          const gain = ctx.createGain();
+          const startAt = ctx.currentTime + idx * 0.09;
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, startAt);
+          gain.gain.setValueAtTime(0.12, startAt);
+          gain.gain.exponentialRampToValueAtTime(0.001, startAt + 0.28);
+          osc.connect(gain);
+          gain.connect(ctx.destination);
+          osc.start(startAt);
+          osc.stop(startAt + 0.3);
+        });
+      } catch (err) {
+        // ignore audio error
+      }
+    }
+
+    function toggleSound() {
+      soundEnabled = !soundEnabled;
+      try {
+        localStorage.setItem(STORAGE_KEYS.SOUND, String(soundEnabled));
+      } catch (err) {
+        // ignore
+      }
+      if (soundEnabled) ensureAudioContext();
+      updateSoundButtonUI();
+      showToast(soundEnabled ? 'เปิดเสียงเอฟเฟกต์แล้ว' : 'ปิดเสียงเอฟเฟกต์แล้ว', soundEnabled ? '🔊' : '🔇');
+    }
+
+    function updateSoundButtonUI() {
+      const icon = document.getElementById('soundIcon');
+      const label = document.getElementById('soundLabel');
+      if (icon) icon.textContent = soundEnabled ? '🔊' : '🔇';
+      if (label) label.textContent = soundEnabled ? 'เสียงเปิดอยู่' : 'เสียงปิดอยู่';
+    }
+
+    /**
+     * =========================================================================
+     * 4. โหมดจอทีวี และการสลับหน้า
+     * =========================================================================
+     */
+    function toggleTvMode() {
+      tvModeEnabled = !tvModeEnabled;
+      try {
+        localStorage.setItem(STORAGE_KEYS.TV_MODE, String(tvModeEnabled));
+      } catch (err) {
+        // ignore
+      }
+      applyTvModeUI();
+      setTimeout(() => {
+        updateBulbRadius();
+        resizeWheelCanvas();
+      }, 60);
+    }
+
+    function applyTvModeUI() {
+      document.body.classList.toggle('tv-mode', tvModeEnabled);
+      const floatingBtn = document.getElementById('exitTvModeFloatingBtn');
+      if (floatingBtn) {
+        floatingBtn.classList.toggle('hidden', !tvModeEnabled);
+      }
+      const deskLabel = document.getElementById('tvModeLabelDesktop');
+      const mobLabel = document.getElementById('tvModeLabelMobile');
+      if (deskLabel) deskLabel.textContent = tvModeEnabled ? 'ออกจอทีวี' : 'โหมดจอทีวี';
+      if (mobLabel) mobLabel.textContent = tvModeEnabled ? 'ออกทีวี' : 'จอทีวี';
+    }
+
+    function switchView(viewName) {
+      if (isSpinning && viewName !== 'wheel') {
+        showToast('กำลังหมุนวงล้ออยู่ รอสักครู่ครับ', '⏳');
+        return;
+      }
+
+      currentView = viewName;
+      const views = ['wheel', 'stock', 'history'];
+      views.forEach((v) => {
+        const el = document.getElementById(`view-${v}`);
+        const tab = document.getElementById(`nav-${v}`);
+        if (el) el.classList.toggle('hidden', v !== viewName);
+        if (tab) {
+          if (v === viewName) {
+            tab.className = 'nav-tab inline-flex items-center justify-center gap-1.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-500 px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-extrabold text-white shadow-sm transition cursor-pointer';
+          } else {
+            tab.className = 'nav-tab inline-flex items-center justify-center gap-1.5 rounded-2xl border border-slate-200 bg-white px-3 sm:px-4 py-2.5 text-xs sm:text-sm font-bold text-slate-600 hover:bg-slate-50 transition cursor-pointer';
+          }
+        }
+      });
+
+      if (viewName === 'wheel') {
+        renderWheelView();
+        resizeWheelCanvas();
+      } else if (viewName === 'stock') {
+        renderStockView();
+      } else if (viewName === 'history') {
+        renderHistoryView();
+      }
+    }
+
+    /**
+     * =========================================================================
+     * 5. วงล้อลุ้นรางวัล ไฟรอบวงล้อ และการสุ่มถ่วงน้ำหนัก
+     * =========================================================================
+     */
+    function renderBulbRing() {
+      const ring = document.getElementById('bulbRing');
+      if (!ring) return;
+
+      ring.querySelectorAll('.bulb-dot').forEach((el) => el.remove());
+
+      const totalBulbs = 24;
+      for (let i = 0; i < totalBulbs; i++) {
+        const dot = document.createElement('span');
+        dot.className = 'bulb-dot bulb-off';
+        dot.dataset.bulbIndex = String(i);
+        ring.appendChild(dot);
+      }
+
+      updateBulbRadius();
+      startBulbAnimation();
+    }
+
+    function updateBulbRadius() {
+      const ring = document.getElementById('bulbRing');
+      if (!ring) return;
+
+      const size = ring.clientWidth;
+      if (!size) return;
+
+      const center = size / 2;
+      const paddingOffset = size < 340 ? 9 : 12;
+      const radius = Math.max(20, center - paddingOffset);
+      const totalBulbs = 24;
+
+      ring.querySelectorAll('.bulb-dot').forEach((dot) => {
+        const idx = Number(dot.dataset.bulbIndex || 0);
+        const angleRad = (idx / totalBulbs) * Math.PI * 2 - Math.PI / 2;
+        const x = center + radius * Math.cos(angleRad);
+        const y = center + radius * Math.sin(angleRad);
+        dot.style.left = `${x}px`;
+        dot.style.top = `${y}px`;
+      });
+    }
+
+    function startBulbAnimation() {
+      if (bulbTimer) {
+        clearInterval(bulbTimer);
+        bulbTimer = null;
+      }
+
+      const intervalMs = isSpinning ? 95 : 420;
+      bulbTimer = setInterval(() => {
+        const ring = document.getElementById('bulbRing');
+        if (!ring) return;
+        const dots = ring.querySelectorAll('.bulb-dot');
+        if (dots.length === 0) return;
+
+        bulbPhase = (bulbPhase + 1) % dots.length;
+        dots.forEach((dot, idx) => {
+          const isLit = isSpinning
+            ? (idx + bulbPhase) % 2 === 0
+            : (idx + bulbPhase) % 3 === 0;
+          dot.classList.toggle('bulb-on', isLit);
+          dot.classList.toggle('bulb-off', !isLit);
+        });
+      }, intervalMs);
+    }
+
+    function getSpinEligiblePrizes() {
+      return prizes.filter((p) => {
+        const active = p.active === undefined ? true : Boolean(p.active);
+        const remaining = getRemaining(p);
+        const weight = Number(p.weight || 0);
+        return active && remaining > 0 && weight > 0;
+      });
+    }
+
+    function pickWeightedPrize(eligibleList) {
+      if (!Array.isArray(eligibleList) || eligibleList.length === 0) return null;
+      const weights = eligibleList.map((p) => Math.max(0, Number(p.weight || 0)));
+      const totalWeight = weights.reduce((acc, w) => acc + w, 0);
+      if (totalWeight <= 0) return eligibleList[0];
+
+      let r = Math.random() * totalWeight;
+      for (let i = 0; i < eligibleList.length; i++) {
+        r -= weights[i];
+        if (r <= 0) return eligibleList[i];
+      }
+      return eligibleList[eligibleList.length - 1];
+    }
+
+    function renderWheelView() {
+      const eligible = getSpinEligiblePrizes();
+      const canSpin = eligible.length > 0 && !isSpinning;
+
+      const badge = document.getElementById('wheelReadyBadge');
+      const readyText = document.getElementById('wheelReadyText');
+      const countText = document.getElementById('activePrizesCountText');
+      const centerBtn = document.getElementById('centerSpinBtn');
+      const mainBtn = document.getElementById('mainSpinBtn');
+      const mainBtnLabel = document.getElementById('mainSpinBtnLabel');
+
+      if (countText) {
+        countText.textContent = `รางวัลที่สุ่มได้: ${eligible.length} รายการ`;
+      }
+
+      if (eligible.length === 0) {
+        if (badge) {
+          badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-rose-50 border border-rose-200 px-3 py-1 text-xs font-extrabold text-rose-700';
+        }
+        if (readyText) readyText.textContent = 'ไม่มีรางวัลพร้อมสุ่ม';
+      } else if (isSpinning) {
+        if (badge) {
+          badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-amber-50 border border-amber-200 px-3 py-1 text-xs font-extrabold text-amber-800';
+        }
+        if (readyText) readyText.textContent = 'กำลังหมุนลุ้นรางวัล...';
+      } else {
+        if (badge) {
+          badge.className = 'inline-flex items-center gap-1.5 rounded-full bg-emerald-50 border border-emerald-200 px-3 py-1 text-xs font-extrabold text-emerald-700';
+        }
+        if (readyText) readyText.textContent = 'พร้อมหมุนลุ้นรางวัล';
+      }
+
+      if (centerBtn) centerBtn.disabled = !canSpin;
+      if (mainBtn) mainBtn.disabled = !canSpin;
+      if (mainBtnLabel) {
+        mainBtnLabel.textContent = isSpinning ? 'กำลังหมุน...' : 'หมุนวงล้อลุ้นรางวัล';
+      }
+    }
+
+    function resizeWheelCanvas() {
+      const canvas = document.getElementById('wheelCanvas');
+      if (!canvas) return;
+      const parent = canvas.parentElement;
+      if (!parent) return;
+
+      const rect = parent.getBoundingClientRect();
+      const cssSize = Math.max(120, Math.floor(Math.min(rect.width, rect.height)));
+      if (!cssSize) return;
+
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const targetW = Math.floor(cssSize * dpr);
+      const targetH = Math.floor(cssSize * dpr);
+
+      if (canvas.width !== targetW || canvas.height !== targetH) {
+        canvas.width = targetW;
+        canvas.height = targetH;
+      }
+
+      drawWheel(canvas, dpr);
+    }
+
+    function drawWheel(canvas, dpr = 1) {
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+
+      const width = canvas.width;
+      const height = canvas.height;
+      const cx = width / 2;
+      const cy = height / 2;
+      const radius = Math.max(10, Math.min(cx, cy) - 4 * dpr);
+
+      ctx.clearRect(0, 0, width, height);
+
+      const eligible = getSpinEligiblePrizes();
+      if (eligible.length === 0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+        ctx.fillStyle = '#f1f5f9';
+        ctx.fill();
+        ctx.lineWidth = 3 * dpr;
+        ctx.strokeStyle = '#cbd5e1';
+        ctx.stroke();
+
+        ctx.fillStyle = '#64748b';
+        ctx.font = `800 ${Math.max(12, Math.round(15 * dpr))}px "Noto Sans Thai", "Inter", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('ไม่มีรางวัลที่สุ่มได้', cx, cy - 38 * dpr);
+        return;
+      }
+
+      const sliceCount = eligible.length;
+      const sliceArc = (Math.PI * 2) / sliceCount;
+      const rotRad = (currentRotation * Math.PI) / 180;
+
+      ctx.save();
+      ctx.translate(cx, cy);
+      ctx.rotate(rotRad - Math.PI / 2);
+
+      for (let i = 0; i < sliceCount; i++) {
+        const startAngle = i * sliceArc;
+        const endAngle = startAngle + sliceArc;
+        const fill = SEGMENT_PALETTE[i % SEGMENT_PALETTE.length];
+
+        ctx.beginPath();
+        ctx.moveTo(0, 0);
+        ctx.arc(0, 0, radius, startAngle, endAngle);
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+
+        ctx.lineWidth = 2 * dpr;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.88)';
+        ctx.stroke();
+
+        // วาดข้อความชื่อรางวัลในแต่ละช่อง
+        ctx.save();
+        ctx.rotate(startAngle + sliceArc / 2);
+        const fontSize = Math.max(10, Math.min(18, Math.round((radius * 0.075) / dpr))) * dpr;
+        ctx.font = `800 ${fontSize}px "Noto Sans Thai", "Inter", sans-serif`;
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.shadowColor = 'rgba(15, 23, 42, 0.45)';
+        ctx.shadowBlur = 4 * dpr;
+        ctx.shadowOffsetX = 0;
+        ctx.shadowOffsetY = 1 * dpr;
+
+        const maxTextWidth = radius * 0.56;
+        let label = String(eligible[i].name || '');
+        while (label.length > 1 && ctx.measureText(label).width > maxTextWidth) {
+          label = label.slice(0, -1);
+        }
+        if (label !== String(eligible[i].name || '') && label.length > 1) {
+          label = `${label.slice(0, -1)}…`;
+        }
+
+        ctx.fillText(label, radius - 16 * dpr, 0);
+        ctx.restore();
+      }
+
+      ctx.restore();
+
+      // ขอบวงล้อชั้นใน
+      ctx.beginPath();
+      ctx.arc(cx, cy, radius, 0, Math.PI * 2);
+      ctx.lineWidth = 3 * dpr;
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.9)';
+      ctx.stroke();
+    }
+
+    function startSpin() {
+      if (isSpinning) return;
+      const eligible = getSpinEligiblePrizes();
+      if (eligible.length === 0) {
+        showToast('ไม่มีของรางวัลที่พร้อมสุ่มในขณะนี้ครับ', '⚠️');
+        return;
+      }
+
+      ensureAudioContext();
+      const targetPrize = pickWeightedPrize(eligible);
+      if (!targetPrize) return;
+
+      const targetIndex = eligible.findIndex((p) => p.id === targetPrize.id);
+      const sliceDeg = 360 / eligible.length;
+
+      // คำนวณมุมให้กึ่งกลางของช่อง targetPrize ชี้ตรงเข็มด้านบน (0 deg)
+      const desiredSliceCenter = targetIndex * sliceDeg + sliceDeg / 2;
+      const jitter = (Math.random() - 0.5) * (sliceDeg * 0.45);
+      const targetMod = (((-desiredSliceCenter + jitter) % 360) + 360) % 360;
+      const currentMod = ((currentRotation % 360) + 360) % 360;
+      let deltaAngle = targetMod - currentMod;
+      if (deltaAngle < 0) deltaAngle += 360;
+
+      const extraSpins = 6 * 360;
+      const startRotation = currentRotation;
+      const finalRotation = startRotation + extraSpins + deltaAngle;
+      const duration = 6000;
+      const startTime = performance.now();
+
+      isSpinning = true;
+      lastTickSegment = -1;
+      startBulbAnimation();
+      renderWheelView();
+
+      function easeOutQuint(t) {
+        return 1 - Math.pow(1 - t, 5);
+      }
+
+      function animateFrame(now) {
+        const elapsed = now - startTime;
+        const progress = Math.min(1, elapsed / duration);
+        const eased = easeOutQuint(progress);
+        currentRotation = startRotation + (finalRotation - startRotation) * eased;
+
+        // ตรวจจับการผ่านขอบช่องเพื่อเล่นเสียงติ๊ก
+        const pointerAngle = (((-currentRotation) % 360) + 360) % 360;
+        const activeSeg = Math.floor(pointerAngle / sliceDeg) % eligible.length;
+        if (activeSeg !== lastTickSegment) {
+          lastTickSegment = activeSeg;
+          playTickSound();
+        }
+
+        resizeWheelCanvas();
+
+        if (progress < 1) {
+          requestAnimationFrame(animateFrame);
+        } else {
+          currentRotation = finalRotation;
+          resizeWheelCanvas();
+          finishSpin(targetPrize);
+        }
+      }
+
+      requestAnimationFrame(animateFrame);
+    }
+
+    function finishSpin(targetPrize) {
+      isSpinning = false;
+      startBulbAnimation();
+
+      // ตัดสต็อกในเว็บทันที
+      const prizeObj = prizes.find((p) => p.id === targetPrize.id);
+      let remainingAfterSpin = 0;
+      if (prizeObj) {
+        const currentRem = getRemaining(prizeObj);
+        prizeObj.used = Number(prizeObj.used || 0) + (currentRem > 0 ? 1 : 0);
+        remainingAfterSpin = getRemaining(prizeObj);
+      }
+
+      const roundNumber = nextRoundCounter;
+      nextRoundCounter += 1;
+      try {
+        localStorage.setItem(STORAGE_KEYS.NEXT_ROUND, String(nextRoundCounter));
+      } catch (err) {
+        // ignore
+      }
+
+      const nowStr = formatThaiDateTime(new Date());
+      const logEntry = {
+        id: `log-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
+        round: roundNumber,
+        timestamp: nowStr,
+        prizeName: targetPrize.name,
+        weightAtSpin: Number(targetPrize.weight || 0),
+        remainingAfter: remainingAfterSpin
+      };
+
+      historyLogs.push(logEntry);
+      savePrizes();
+      saveHistory();
+
+      // ส่งข้อมูลเข้า Google Sheets เบื้องหลัง (ผ่านคิวกันเน็ตหลุด)
+      enqueueSheetPayload({
+        action: 'spin',
+        log: logEntry,
+        prizes: prizes
+      });
+
+      playWinSound();
+      renderWheelView();
+      renderStockView();
+
+      document.getElementById('winnerModalPrizeName').textContent = targetPrize.name;
+      document.getElementById('winnerModalMeta').textContent =
+        `รอบที่ #${roundNumber} • คงเหลือ ${remainingAfterSpin} ชิ้น • ${nowStr}`;
+      openModal('winnerModal');
+    }
+
+    /**
+     * =========================================================================
+     * 6. หน้าสต็อกรางวัล (รวมสรุป 3 ตัวเลข + สัดส่วนโอกาสสุ่มปัจจุบัน + ตาราง)
+     * =========================================================================
+     */
+    function renderStockView() {
+      const totalRemaining = prizes.reduce((sum, p) => sum + getRemaining(p), 0);
+      const totalUsed = prizes.reduce((sum, p) => sum + Math.max(0, Number(p.used || 0)), 0);
+      const totalSpins = historyLogs.length;
+
+      const remEl = document.getElementById('stockTotalRemaining');
+      const usedEl = document.getElementById('stockTotalUsed');
+      const spinsEl = document.getElementById('stockTotalSpins');
+      if (remEl) remEl.textContent = totalRemaining.toLocaleString('th-TH');
+      if (usedEl) usedEl.textContent = totalUsed.toLocaleString('th-TH');
+      if (spinsEl) spinsEl.textContent = totalSpins.toLocaleString('th-TH');
+
+      // แสดงสัดส่วนโอกาสสุ่มปัจจุบัน
+      const eligible = getSpinEligiblePrizes();
+      const totalWeight = eligible.reduce((sum, p) => sum + Number(p.weight || 0), 0);
+      const weightLabel = document.getElementById('probTotalWeightLabel');
+      const probContainer = document.getElementById('probabilityListContainer');
+
+      if (weightLabel) {
+        weightLabel.textContent = `ค่าน้ำหนักรวมที่สุ่มได้: ${totalWeight}`;
+      }
+
+      if (probContainer) {
+        if (eligible.length === 0 || totalWeight <= 0) {
+          probContainer.innerHTML = `
+            <div class="col-span-full rounded-2xl border border-dashed border-slate-200 p-4 text-center text-xs sm:text-sm text-slate-400">
+              ยังไม่มีรางวัลที่เปิดใช้งานและมีของคงเหลือสำหรับคำนวณโอกาสสุ่ม
+            </div>
+          `;
+        } else {
+          probContainer.innerHTML = eligible
+            .map((p, idx) => {
+              const pct = ((Number(p.weight || 0) / totalWeight) * 100).toFixed(1);
+              const color = SEGMENT_PALETTE[idx % SEGMENT_PALETTE.length];
+              return `
+                <div class="rounded-2xl border border-slate-100 bg-slate-50/70 p-3">
+                  <div class="flex items-center justify-between gap-2 text-xs sm:text-sm font-bold text-slate-800">
+                    <span class="flex items-center gap-2 truncate">
+                      <span class="inline-block h-3 w-3 shrink-0 rounded-full" style="background:${color}"></span>
+                      <span class="truncate">${escapeHtml(p.name)}</span>
+                    </span>
+                    <span class="shrink-0 font-extrabold text-slate-900">${pct}% <span class="text-xs font-medium text-slate-400">(w:${p.weight})</span></span>
+                  </div>
+                  <div class="mt-2 h-2 w-full rounded-full bg-slate-200 overflow-hidden">
+                    <div class="h-full rounded-full transition-all duration-300" style="width:${Math.min(100, Number(pct))}%; background:${color}"></div>
+                  </div>
+                </div>
+              `;
+            })
+            .join('');
+        }
+      }
+
+      // แสดงตารางรายการรางวัล
+      const tbody = document.getElementById('stockTableBody');
+      if (!tbody) return;
+
+      tbody.innerHTML = prizes
+        .map((p) => {
+          const isActive = p.active === undefined ? true : Boolean(p.active);
+          const remaining = getRemaining(p);
+          const canRoll = isActive && remaining > 0 && Number(p.weight || 0) > 0;
+          const pct = canRoll && totalWeight > 0
+            ? `${((Number(p.weight || 0) / totalWeight) * 100).toFixed(1)}%`
+            : '0.0%';
+
+          return `
+            <tr class="hover:bg-amber-50/40 transition">
+              <td class="py-3 px-3 font-extrabold text-slate-900">${escapeHtml(p.name)}</td>
+              <td class="py-3 px-3 text-center">
+                <button
+                  type="button"
+                  onclick="togglePrizeActive('${escapeHtml(p.id)}')"
+                  class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-extrabold cursor-pointer transition ${
+                    isActive
+                      ? 'bg-emerald-100 text-emerald-800 hover:bg-emerald-200'
+                      : 'bg-slate-100 text-slate-500 hover:bg-slate-200'
+                  }"
+                >
+                  <span>${isActive ? '● เปิด' : '○ ปิด'}</span>
+                </button>
+              </td>
+              <td class="py-3 px-3 text-right font-bold text-slate-700">${Number(p.total || 0)}</td>
+              <td class="py-3 px-3 text-right font-bold text-amber-700">${Number(p.used || 0)}</td>
+              <td class="py-3 px-3 text-right font-black ${remaining > 0 ? 'text-emerald-700' : 'text-rose-600'}">${remaining}</td>
+              <td class="py-3 px-3 text-right font-bold text-indigo-700">${Number(p.weight || 0)}</td>
+              <td class="py-3 px-3 text-right font-extrabold text-slate-800">${pct}</td>
+              <td class="py-3 px-3">
+                <div class="flex items-center justify-center gap-1.5">
+                  <button
+                    type="button"
+                    onclick="openRestockPrizeModal('${escapeHtml(p.id)}')"
+                    class="rounded-xl bg-amber-100 px-2.5 py-1.5 text-xs font-extrabold text-amber-900 hover:bg-amber-200 cursor-pointer"
+                    title="เติมของเพิ่ม"
+                  >
+                    +เติม
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openEditPrizeModal('${escapeHtml(p.id)}')"
+                    class="rounded-xl bg-indigo-50 px-2.5 py-1.5 text-xs font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer"
+                    title="แก้ไข"
+                  >
+                    แก้ไข
+                  </button>
+                  <button
+                    type="button"
+                    onclick="openDeletePrizeModal('${escapeHtml(p.id)}')"
+                    class="rounded-xl bg-rose-50 px-2.5 py-1.5 text-xs font-bold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                    title="ลบรางวัล"
+                  >
+                    ลบ
+                  </button>
+                </div>
+              </td>
+            </tr>
+          `;
+        })
+        .join('');
+    }
+
+    function openAddPrizeModal() {
+      document.getElementById('addPrizeName').value = '';
+      document.getElementById('addPrizeTotal').value = '10';
+      document.getElementById('addPrizeWeight').value = '5';
+      openModal('addPrizeModal');
+    }
+
+    function submitAddPrize(e) {
+      e.preventDefault();
+      const name = document.getElementById('addPrizeName').value.trim();
+      const total = Math.max(0, Math.floor(Number(document.getElementById('addPrizeTotal').value || 0)));
+      const weight = Math.max(0, Number(document.getElementById('addPrizeWeight').value || 0));
+      if (!name) return;
+
+      prizes.push({
+        id: `prize-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+        name,
+        total,
+        used: 0,
+        weight,
+        active: true
+      });
+
+      savePrizes();
+      enqueueSheetPayload({
+        action: 'sync_stock',
+        prizes: prizes,
+        eventLabel: 'เพิ่มรางวัลใหม่',
+        eventLog: {
+          id: `evt-${Date.now()}`,
+          round: '-',
+          timestamp: formatThaiDateTime(new Date()),
+          prizeName: `${name} (+${total} ชิ้น)`,
+          weightAtSpin: weight,
+          remainingAfter: total
+        }
+      });
+
+      closeModal('addPrizeModal');
+      renderStockView();
+      renderWheelView();
+      showToast(`เพิ่มรางวัล "${name}" เรียบร้อยแล้ว`, '✅');
+    }
+
+    function openEditPrizeModal(prizeId) {
+      const p = prizes.find((item) => item.id === prizeId);
+      if (!p) return;
+      document.getElementById('editPrizeId').value = p.id;
+      document.getElementById('editPrizeName').value = p.name;
+      document.getElementById('editPrizeTotal').value = String(p.total);
+      document.getElementById('editPrizeUsed').value = String(p.used);
+      document.getElementById('editPrizeWeight').value = String(p.weight);
+      openModal('editPrizeModal');
+    }
+
+    function submitEditPrize(e) {
+      e.preventDefault();
+      const id = document.getElementById('editPrizeId').value;
+      const prize = prizes.find((item) => item.id === id);
+      if (!prize) return;
+
+      const nextName = document.getElementById('editPrizeName').value.trim();
+      const nextTotal = Math.max(0, Math.floor(Number(document.getElementById('editPrizeTotal').value || 0)));
+      const nextUsed = Math.max(0, Math.floor(Number(document.getElementById('editPrizeUsed').value || 0)));
+      const nextWeight = Math.max(0, Number(document.getElementById('editPrizeWeight').value || 0));
+      if (!nextName) return;
+
+      prize.name = nextName;
+      prize.total = nextTotal;
+      prize.used = nextUsed;
+      prize.weight = nextWeight;
+
+      savePrizes();
+      enqueueSheetPayload({
+        action: 'sync_stock',
+        prizes: prizes,
+        eventLabel: 'แก้ไขข้อมูลรางวัล',
+        eventLog: {
+          id: `evt-${Date.now()}`,
+          round: '-',
+          timestamp: formatThaiDateTime(new Date()),
+          prizeName: `${nextName} (รวม ${nextTotal} / สุ่มแล้ว ${nextUsed})`,
+          weightAtSpin: nextWeight,
+          remainingAfter: getRemaining(prize)
+        }
+      });
+
+      closeModal('editPrizeModal');
+      renderStockView();
+      renderWheelView();
+      showToast(`อัปเดตรางวัล "${nextName}" แล้ว`, '💾');
+    }
+
+    function openRestockPrizeModal(prizeId) {
+      const p = prizes.find((item) => item.id === prizeId);
+      if (!p) return;
+      document.getElementById('restockPrizeId').value = p.id;
+      document.getElementById('restockPrizeTargetName').textContent = `${p.name} (คงเหลือปัจจุบัน ${getRemaining(p)} ชิ้น)`;
+      document.getElementById('restockAmountInput').value = '5';
+      openModal('restockPrizeModal');
+    }
+
+    function submitRestockPrize(e) {
+      e.preventDefault();
+      const id = document.getElementById('restockPrizeId').value;
+      const prize = prizes.find((item) => item.id === id);
+      if (!prize) return;
+
+      const addQty = Math.max(1, Math.floor(Number(document.getElementById('restockAmountInput').value || 1)));
+      prize.total = Math.max(0, Math.floor(Number(prize.total || 0))) + addQty;
+
+      savePrizes();
+      enqueueSheetPayload({
+        action: 'sync_stock',
+        prizes: prizes,
+        eventLabel: 'เติมของเข้าเพิ่ม',
+        eventLog: {
+          id: `evt-${Date.now()}`,
+          round: '-',
+          timestamp: formatThaiDateTime(new Date()),
+          prizeName: `${prize.name} (+${addQty} ชิ้น)`,
+          weightAtSpin: Number(prize.weight || 0),
+          remainingAfter: getRemaining(prize)
+        }
+      });
+
+      closeModal('restockPrizeModal');
+      renderStockView();
+      renderWheelView();
+      showToast(`เติม "${prize.name}" เพิ่ม +${addQty} ชิ้นแล้ว`, '📦');
+    }
+
+    function togglePrizeActive(prizeId) {
+      const prize = prizes.find((p) => p.id === prizeId);
+      if (!prize) return;
+      prize.active = prize.active === false ? true : false;
+
+      savePrizes();
+      enqueueSheetPayload({
+        action: 'sync_stock',
+        prizes: prizes,
+        eventLabel: prize.active ? 'เปิดใช้งานรางวัล' : 'ปิดใช้งานรางวัล',
+        eventLog: {
+          id: `evt-${Date.now()}`,
+          round: '-',
+          timestamp: formatThaiDateTime(new Date()),
+          prizeName: `${prize.name} (${prize.active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'})`,
+          weightAtSpin: Number(prize.weight || 0),
+          remainingAfter: getRemaining(prize)
+        }
+      });
+
+      renderStockView();
+      renderWheelView();
+      showToast(`${prize.active ? 'เปิดใช้งาน' : 'ปิดใช้งาน'}รางวัล "${prize.name}" แล้ว`, prize.active ? '🟢' : '⚪');
+    }
+
+    function openDeletePrizeModal(prizeId) {
+      const prize = prizes.find((p) => p.id === prizeId);
+      if (!prize) return;
+
+      pendingDeletePrizeId = prize.id;
+      document.getElementById('deletePrizeTargetName').textContent = prize.name;
+
+      const confirmBtn = document.getElementById('confirmDeletePrizeBtn');
+      confirmBtn.onclick = () => {
+        if (!pendingDeletePrizeId) return;
+        const removed = prizes.find((p) => p.id === pendingDeletePrizeId);
+        prizes = prizes.filter((p) => p.id !== pendingDeletePrizeId);
+        pendingDeletePrizeId = null;
+
+        savePrizes();
+        enqueueSheetPayload({
+          action: 'sync_stock',
+          prizes: prizes,
+          eventLabel: 'ลบรางวัล',
+          eventLog: {
+            id: `evt-${Date.now()}`,
+            round: '-',
+            timestamp: formatThaiDateTime(new Date()),
+            prizeName: removed ? removed.name : 'ลบรางวัล',
+            weightAtSpin: removed ? Number(removed.weight || 0) : '-',
+            remainingAfter: 0
+          }
+        });
+
+        closeModal('deletePrizeModal');
+        renderStockView();
+        renderWheelView();
+        showToast(`ลบรางวัล "${removed ? removed.name : ''}" แล้ว`, '🗑️');
+      };
+
+      openModal('deletePrizeModal');
+    }
+
+    function openResetStockModal() {
+      openModal('resetStockModal');
+    }
+
+    function confirmResetStock() {
+      prizes = cloneInitialPrizes();
+      savePrizes();
+      enqueueSheetPayload({
+        action: 'sync_stock',
+        prizes: prizes,
+        eventLabel: 'รีเซ็ตสต็อกทั้งหมด',
+        eventLog: {
+          id: `evt-${Date.now()}`,
+          round: '-',
+          timestamp: formatThaiDateTime(new Date()),
+          prizeName: 'รีเซ็ตสต็อกกลับเป็นค่าเริ่มต้น',
+          weightAtSpin: '-',
+          remainingAfter: '-'
+        }
+      });
+
+      closeModal('resetStockModal');
+      renderStockView();
+      renderWheelView();
+      showToast('รีเซ็ตสต็อกของรางวัลกลับเป็นค่าเริ่มต้นแล้ว', '🔄');
+    }
+
+    /**
+     * =========================================================================
+     * 7. หน้าประวัติการสุ่ม (ลบทีละรายการ และลบทั้งหมด 2 ขั้นตอน)
+     * =========================================================================
+     */
+    function renderHistoryView() {
+      const tbody = document.getElementById('historyTableBody');
+      const emptyBox = document.getElementById('emptyHistoryState');
+      const clearAllBtn = document.getElementById('clearAllHistoryBtn');
+
+      if (clearAllBtn) {
+        clearAllBtn.disabled = historyLogs.length === 0;
+      }
+
+      if (!tbody) return;
+
+      if (historyLogs.length === 0) {
+        tbody.innerHTML = '';
+        if (emptyBox) emptyBox.classList.remove('hidden');
+        return;
+      }
+
+      if (emptyBox) emptyBox.classList.add('hidden');
+      const reversed = [...historyLogs].reverse();
+
+      tbody.innerHTML = reversed
+        .map((item) => `
+          <tr class="hover:bg-slate-50/80 transition">
+            <td class="py-3 px-3 font-extrabold text-indigo-700">#${escapeHtml(String(item.round))}</td>
+            <td class="py-3 px-3 font-extrabold text-slate-900">${escapeHtml(item.prizeName)}</td>
+            <td class="py-3 px-3 text-right font-bold text-slate-600">${escapeHtml(String(item.weightAtSpin))}</td>
+            <td class="py-3 px-3 text-right font-bold text-emerald-700">${escapeHtml(String(item.remainingAfter))}</td>
+            <td class="py-3 px-3 text-xs sm:text-sm text-slate-500">${escapeHtml(item.timestamp)}</td>
+            <td class="py-3 px-3 text-center">
+              <button
+                type="button"
+                onclick="openDeleteSingleHistoryModal('${escapeHtml(item.id)}')"
+                class="inline-flex items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-1.5 text-xs font-extrabold text-rose-700 hover:bg-rose-100 cursor-pointer"
+                title="ลบรายการนี้"
+              >
+                🗑️ ลบ
+              </button>
+            </td>
+          </tr>
+        `)
+        .join('');
+    }
+
+    function openDeleteSingleHistoryModal(logId) {
+      const target = historyLogs.find((item) => item.id === logId);
+      if (!target) return;
+
+      pendingDeleteHistoryId = target.id;
+      document.getElementById('deleteSingleHistoryDetail').textContent =
+        `รอบที่ #${target.round} • ${target.prizeName} (${target.timestamp})`;
+
+      const confirmBtn = document.getElementById('confirmDeleteSingleHistoryBtn');
+      confirmBtn.onclick = () => executeDeleteSingleHistory(pendingDeleteHistoryId);
+
+      openModal('deleteSingleHistoryModal');
+    }
+
+    function executeDeleteSingleHistory(logId) {
+      if (!logId) return;
+      const targetLog = historyLogs.find((item) => item.id === logId);
+      historyLogs = historyLogs.filter((item) => item.id !== logId);
+      pendingDeleteHistoryId = null;
+
+      saveHistory();
+      if (targetLog) {
+        enqueueSheetPayload({
+          action: 'delete_history_item',
+          deletedLog: targetLog
+        });
+      }
+
+      closeModal('deleteSingleHistoryModal');
+      renderHistoryView();
+      renderStockView();
+      renderWheelView();
+      showToast(
+        targetLog ? `ลบประวัติรอบที่ #${targetLog.round} ("${targetLog.prizeName}") แล้ว` : 'ลบประวัติรายการที่เลือกแล้ว',
+        '🗑️'
+      );
+    }
+
+    function openHistoryDeleteStep1() {
+      if (historyLogs.length === 0) return;
+      openModal('deleteHistoryStep1Modal');
+    }
+
+    function proceedToHistoryDeleteStep2() {
+      closeModal('deleteHistoryStep1Modal');
+      openModal('deleteHistoryStep2Modal');
+    }
+
+    function closeAllHistoryDeleteModals() {
+      closeModal('deleteHistoryStep1Modal');
+      closeModal('deleteHistoryStep2Modal');
+    }
+
+    function executeDeleteHistory() {
+      historyLogs = [];
+      saveHistory();
+      enqueueSheetPayload({
+        action: 'clear_history'
+      });
+
+      closeAllHistoryDeleteModals();
+      renderHistoryView();
+      renderStockView();
+      renderWheelView();
+      showToast('ลบประวัติการสุ่มทั้งหมดเรียบร้อยแล้ว', '🧹');
+    }
+
+    /**
+     * =========================================================================
+     * 8. ยูทิลิตี้ Modal / Toast / วันที่เวลา
+     * =========================================================================
+     */
+    function openModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.remove('hidden');
+    }
+
+    function closeModal(modalId) {
+      const el = document.getElementById(modalId);
+      if (el) el.classList.add('hidden');
+    }
+
+    function showToast(message, icon = '✨') {
+      const container = document.getElementById('toastContainer');
+      if (!container) return;
+
+      const toast = document.createElement('div');
+      toast.className = 'animate-pop-in flex items-center gap-2.5 rounded-2xl border border-slate-200 bg-slate-900/95 text-white px-4 py-3 text-xs sm:text-sm font-bold shadow-xl';
+      toast.innerHTML = `<span class="text-base">${escapeHtml(icon)}</span><span>${escapeHtml(message)}</span>`;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-6px)';
+        toast.style.transition = 'all 0.22s ease';
+        setTimeout(() => toast.remove(), 240);
+      }, 2800);
+    }
+
+    function formatThaiDateTime(dateObj) {
+      const pad = (n) => String(n).padStart(2, '0');
+      const d = pad(dateObj.getDate());
+      const m = pad(dateObj.getMonth() + 1);
+      const y = dateObj.getFullYear();
+      const hh = pad(dateObj.getHours());
+      const mm = pad(dateObj.getMinutes());
+      const ss = pad(dateObj.getSeconds());
+      return `${d}/${m}/${y} ${hh}:${mm}:${ss}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    /**
+     * =========================================================================
+     * 9. เริ่มต้นแอปพลิเคชัน
+     * =========================================================================
+     */
+    window.addEventListener('DOMContentLoaded', () => {
+      loadState();
+      updateSoundButtonUI();
+      applyTvModeUI();
+      renderBulbRing();
+      switchView('wheel');
+      resizeWheelCanvas();
+      flushSheetQueue(false);
+    });
+
+    window.addEventListener('online', () => {
+      flushSheetQueue(false);
+    });
+
+    window.addEventListener('resize', () => {
+      updateBulbRadius();
+      resizeWheelCanvas();
+    });
+  </script>
+</body>
+</html>
