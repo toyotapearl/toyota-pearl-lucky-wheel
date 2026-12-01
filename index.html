@@ -106,7 +106,9 @@
               <h1 class="tv-scale-title truncate text-lg sm:text-2xl font-extrabold tracking-tight text-slate-900">
                 วงล้อสนุกๆ ลุ้นรับของรางวัล
               </h1>
-              
+              <p id="syncStatusSubtext" class="truncate text-xs sm:text-sm text-slate-500 font-medium">
+                โหมดเว็บเป็นหลัก • ดำเนินต่ออัตโนมัติ + ซิงก์ Google Sheets เบื้องหลัง
+              </p>
             </div>
           </div>
 
@@ -459,7 +461,7 @@
           </div>
           <div>
             <label class="block text-xs font-extrabold text-slate-700 mb-1">ค่าน้ำหนัก</label>
-            <input id="addPrizeWeight" type="number" min="0" step="any" value="5" required class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
+            <input id="addPrizeWeight" type="number" min="0" step="any" value="10" required class="w-full rounded-2xl border border-slate-200 px-3.5 py-2.5 text-sm focus:border-amber-500 focus:outline-none" />
           </div>
         </div>
         <div class="pt-2 flex justify-end gap-2">
@@ -611,16 +613,16 @@
     };
 
     const INITIAL_PRIZES = [
-      { id: 'p-1', name: '????', total: 10, used: 0, weight: 3, active: true },
-      { id: 'p-2', name: 'ชุดกล่องข้าว', total: 10, used: 0, weight: 3, active: true },
-      { id: 'p-3', name: 'กิฟต์การ์ดบัตร 100', total: 15, used: 0, weight: 3, active: true },
-      { id: 'p-4', name: 'กระเป๋าซิปใหญ่', total: 2, used: 0, weight: 13, active: true },
-      { id: 'p-5', name: 'กระเป๋าดินสอ', total: 4, used: 0, weight: 13, active: true },
-      { id: 'p-6', name: 'กระเป๋าซิปเล็ก', total: 4, used: 0, weight: 13, active: true },
-      { id: 'p-7', name: 'สมุดโน้ต เล็ก', total: 6, used: 0, weight: 13, active: true },
-      { id: 'p-8', name: 'สมุดโน้ต ใหญ่', total: 16, used: 0, weight: 13, active: true },
-      { id: 'p-9', name: 'สมุดโน้ต กลาง', total: 24, used: 0, weight: 13, active: true },
-      { id: 'p-10', name: 'ปากกา', total: 30, used: 0, weight: 13, active: true }
+      { id: 'p-1', name: '????', total: 10, used: 0, weight: 10, active: true },
+      { id: 'p-2', name: 'ชุดกล่องข้าว', total: 10, used: 0, weight: 10, active: true },
+      { id: 'p-3', name: 'กิฟต์การ์ดบัตร 100', total: 15, used: 0, weight: 10, active: true },
+      { id: 'p-4', name: 'กระเป๋าซิปใหญ่', total: 2, used: 0, weight: 10, active: true },
+      { id: 'p-5', name: 'กระเป๋าดินสอ', total: 4, used: 0, weight: 10, active: true },
+      { id: 'p-6', name: 'กระเป๋าซิปเล็ก', total: 4, used: 0, weight: 10, active: true },
+      { id: 'p-7', name: 'สมุดโน้ต เล็ก', total: 6, used: 0, weight: 10, active: true },
+      { id: 'p-8', name: 'สมุดโน้ต ใหญ่', total: 16, used: 0, weight: 10, active: true },
+      { id: 'p-9', name: 'สมุดโน้ต กลาง', total: 24, used: 0, weight: 10, active: true },
+      { id: 'p-10', name: 'ปากกา', total: 30, used: 0, weight: 10, active: true }
     ];
 
     const SEGMENT_PALETTE = [
@@ -1515,7 +1517,7 @@
     function openAddPrizeModal() {
       document.getElementById('addPrizeName').value = '';
       document.getElementById('addPrizeTotal').value = '10';
-      document.getElementById('addPrizeWeight').value = '5';
+      document.getElementById('addPrizeWeight').value = '10';
       openModal('addPrizeModal');
     }
 
@@ -1927,3 +1929,4 @@
   </script>
 </body>
 </html>
+```[cite: 1]
